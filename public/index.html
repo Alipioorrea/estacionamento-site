@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Estacionamento Norte Tech — 91 vagas</title>
+<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#1e5fd6">
+<link rel="icon" href="/icon.svg"><link rel="apple-touch-icon" href="/icon-192.png">
+<style>
+*{box-sizing:border-box;margin:0;font-family:system-ui,Arial,sans-serif}
+body{background:#0b2a5b;color:#fff}
+header{background:linear-gradient(135deg,#1e5fd6,#0b3d91);padding:12px 14px;border-bottom:4px solid #ffd600}
+header h1{font-size:20px}header p{font-size:13px;opacity:.9}
+.counts{display:flex;gap:8px;padding:10px;flex-wrap:wrap}
+.card{flex:1;min-width:70px;background:#fff;color:#123;border-radius:12px;padding:8px;text-align:center}
+.card b{font-size:22px;display:block}.card span{font-size:11px;color:#456}
+.card.free b{color:#0a8a3a}.card.occ b{color:#c62828}
+.views{display:flex;gap:6px;padding:0 10px 10px;flex-wrap:wrap}
+button{border:0;border-radius:10px;padding:10px 12px;font-weight:700;background:#ffd600;color:#123;cursor:pointer;font-size:14px}
+button.alt{background:#fff}
+#wrap{position:relative;height:62vh;background:#7db3e8;overflow:hidden;touch-action:none}
+canvas{width:100%;height:100%;display:block}
+.zoom{position:absolute;right:10px;bottom:10px;display:flex;flex-direction:column;gap:8px}
+.zoom button{width:52px;height:52px;font-size:26px;border-radius:50%;box-shadow:0 2px 8px #0006}
+.hint{padding:8px 12px;font-size:13px;background:#123a75}
+.nums{padding:10px}.nums h2{font-size:15px;margin:10px 0 6px}
+.grid{display:flex;flex-wrap:wrap;gap:6px}
+.grid button{width:46px;height:46px;padding:0;background:#0a8a3a;color:#fff}
+.grid button.occ{background:#c62828}
+footer{text-align:center;padding:22px 10px 30px;font-size:16px}
+footer b{color:#ffd600}
+.install{display:none;margin:0 10px 10px;width:calc(100% - 20px);padding:14px;font-size:16px}
+</style></head><body>
+<header><h1>🅿️ Estacionamento Norte Tech</h1><p>91 vagas de moto · toque numa vaga para marcar ocupada ou liberar</p></header>
+<div class="counts">
+<div class="card free"><b id="cFree">91</b><span>LIVRES</span></div>
+<div class="card occ"><b id="cOcc">0</b><span>OCUPADAS</span></div>
+<div class="card"><b>91</b><span>TOTAL</span></div>
+<div class="card"><b id="cR">31</b><span>DIREITA · 31</span></div>
+<div class="card"><b id="cM">34</b><span>MEIO · 34</span></div>
+<div class="card"><b id="cL">26</b><span>ESQUERDA · 26</span></div>
+</div>
+<button class="install" id="installBtn">📲 Instalar no celular</button>
+<div class="views">
+<button onclick="view('start')">Perto · começo</button>
+<button onclick="view('end')">Perto · final 🌴</button>
+<button class="alt" onclick="view('all')">Ver tudo</button>
+<button class="alt" onclick="view('gate')">Ver o portão</button>
+<button class="alt" onclick="freeAll()">Liberar todas</button>
+</div>
+<div id="wrap"><canvas id="cv"></canvas>
+<div class="zoom"><button onclick="zoomBy(1.35)">+</button><button onclick="zoomBy(0.74)">−</button></div></div>
+<div class="hint">👆 Toque na vaga no desenho ou nos números abaixo. Arraste para mover e belisque para aproximar. Verde = livre · Vermelho com moto = ocupada.</div>
+<div class="nums" id="nums"></div>
+<footer>Criação e projeto de <b>Alípio Souza</b></footer>
+<script>
+const SP=[];const SH=5.4;
+function addRow(from,to,x,side,gapAfter){let y=196;for(let n=from;n<=to;n++){SP.push({n,x,y,w:13,h:SH-0.5,side});y-=SH;if(gapAfter&&n===gapAfter)y-=SH*6;}}
+addRow(1,31,45,'R');addRow(32,65,24,'M');addRow(66,91,3,'L',82);
+let occ={};
+try{occ=JSON.parse(localStorage.getItem('estac-occ')||'{}')}catch(e){}
+fetch('/api/spots').then(r=>r.json()).then(d=>{if(d.spots&&Object.keys(d.spots).length){occ=d.spots;render()}}).catch(()=>{});
+let saveT;function save(){localStorage.setItem('estac-occ',JSON.stringify(occ));clearTimeout(saveT);saveT=setTimeout(()=>fetch('/api/spots',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({spots:occ})}).catch(()=>{}),300)}
+function toggle(n){occ[n]=!occ[n];if(!occ[n])delete occ[n];save();render()}
+function freeAll(){if(confirm('Liberar todas as vagas?')){occ={};save();render()}}
+let cam={s:3,x:0,y:0};
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d'),wrap=document.getElementById('wrap');
+function resize(){cv.width=wrap.clientWidth*devicePixelRatio;cv.height=wrap.clientHeight*devicePixelRatio;draw()}
+addEventListener('resize',resize);
+function view(v){const W=wrap.clientWidth,H=wrap.clientHeight;
+ if(v==='all'){cam.s=Math.min(W/72,H/250);cam.x=W/2-31*cam.s;cam.y=6}
+ else if(v==='gate'){cam.s=W/66;cam.x=W/2-31*cam.s;cam.y=H-235*cam.s}
+ else if(v==='end'){cam.s=W/58;cam.x=W/2-31*cam.s;cam.y=H*0.75-95*cam.s}
+ else{cam.s=W/58;cam.x=W/2-31*cam.s;cam.y=H-212*cam.s}
+ draw()}
+function zoomBy(f){const W=wrap.clientWidth,H=wrap.clientHeight;const cx=W/2,cy=H/2;cam.x=cx-(cx-cam.x)*f;cam.y=cy-(cy-cam.y)*f;cam.s*=f;draw()}
+function X(v){return (cam.x+v*cam.s)*devicePixelRatio}function Y(v){return (cam.y+v*cam.s)*devicePixelRatio}function S(v){return v*cam.s*devicePixelRatio}
+function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(X(x),Y(y),S(w),S(h))}
+function txt(t,x,y,size,c,bold){ctx.fillStyle=c;ctx.font=(bold?'900 ':'')+S(size)+'px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(t,X(x),Y(y))}
+function moto(cx,cy){ctx.save();ctx.translate(X(cx),Y(cy));ctx.scale(S(1),S(1));ctx.rotate(-0.35);
+ ctx.fillStyle='#222';ctx.beginPath();ctx.ellipse(0,-1.7,0.55,1.0,0,0,7);ctx.ellipse(0,1.7,0.55,1.0,0,0,7);ctx.fill();
+ ctx.fillStyle='#1565c0';ctx.beginPath();ctx.ellipse(0,0.1,0.85,1.9,0,0,7);ctx.fill();
+ ctx.fillStyle='#0d2c54';ctx.beginPath();ctx.ellipse(0,0.9,0.6,0.9,0,0,7);ctx.fill();
+ ctx.strokeStyle='#333';ctx.lineWidth=0.28;ctx.beginPath();ctx.moveTo(-1.3,-1.5);ctx.lineTo(1.3,-1.5);ctx.stroke();
+ ctx.fillStyle='#ffd600';ctx.beginPath();ctx.arc(0,-1.9,0.38,0,7);ctx.fill();ctx.restore()}
+function draw(){
+ ctx.fillStyle='#8fbf6f';ctx.fillRect(0,0,cv.width,cv.height);
+ rect(6,238,50,20,'#dfe7f2');rect(6,238,50,3,'#1e5fd6');txt('EMPRESA',31,249,4.4,'#0b3d91',true);
+ rect(0,216,62,22,'#b9c4cf');txt('ÁREA LIVRE',31,227,3.4,'#546e7a',true);
+ rect(0,8,62,202,'#9aa3ab');
+ ctx.strokeStyle='#8a939c';ctx.lineWidth=Math.max(1,S(0.12));
+ for(let y=8;y<210;y+=2.7){ctx.beginPath();ctx.moveTo(X(0),Y(y));ctx.lineTo(X(62),Y(y));ctx.stroke()}
+ [18.5,39.5].forEach(cx=>{for(let y=30;y<200;y+=34){txt('⬆',cx,y,4.6,'#ffffff',true)}});
+ ctx.strokeStyle='#fff';ctx.lineWidth=S(0.9);ctx.beginPath();ctx.moveTo(X(39.5),Y(196));ctx.lineTo(X(39.5),Y(78));ctx.quadraticCurveTo(X(39.5),Y(66),X(33),Y(62));ctx.stroke();
+ txt('⬆',33.5,59,4.4,'#fff',true);
+ rect(59.5,8,2.5,202,'#f5f5f5');rect(0,8,2,202,'#123a75');
+ ctx.strokeStyle='#0b2a5b';ctx.lineWidth=Math.max(1,S(0.18));
+ for(let y=10;y<210;y+=4){ctx.beginPath();ctx.moveTo(X(0),Y(y));ctx.lineTo(X(2),Y(y));ctx.stroke()}
+ rect(0,0,62,8,'#1e5fd6');txt('N',14,4.1,6,'#ffd600',true);txt('NORTE',30,4.1,4.6,'#ffffff',true);txt('TECH',47,4.1,4.6,'#c6d92e',true);
+ const p82=SP.find(s=>s.n===82);rect(2,p82.y-SH*6.4,15,SH*6,'#a7b0b8');txt('PASSAGEM',9.5,p82.y-SH*3.4,2.5,'#eceff1',true);
+ for(const s of SP){const o=!!occ[s.n];
+  ctx.beginPath();const sl=1.6;
+  ctx.moveTo(X(s.x+sl),Y(s.y));ctx.lineTo(X(s.x+s.w+sl),Y(s.y));ctx.lineTo(X(s.x+s.w),Y(s.y+s.h));ctx.lineTo(X(s.x),Y(s.y+s.h));ctx.closePath();
+  ctx.fillStyle=o?'#ef9a9a':'#a5d6a7';ctx.fill();ctx.strokeStyle='#ffd600';ctx.lineWidth=Math.max(1.2,S(0.28));ctx.stroke();
+  if(o)moto(s.x+s.w/2+0.6,s.y+s.h/2);
+  txt(String(s.n),s.x+2.6,s.y+s.h/2,2.7,o?'#7f0000':'#14532d',true);
+ }
+ const s55=SP.find(s=>s.n===55),tx=40.5,ty=s55.y-1;
+ ctx.fillStyle='#d7ccc8';ctx.beginPath();ctx.arc(X(tx),Y(ty),S(3.4),0,7);ctx.fill();
+ ctx.strokeStyle='#2e7d32';ctx.lineWidth=S(0.7);
+ for(let i=0;i<9;i++){const a=i/9*Math.PI*2;ctx.beginPath();ctx.moveTo(X(tx),Y(ty));ctx.quadraticCurveTo(X(tx+Math.cos(a)*3.4),Y(ty+Math.sin(a)*3.4-1),X(tx+Math.cos(a)*5),Y(ty+Math.sin(a)*5+1.4));ctx.stroke()}
+ ctx.fillStyle='#6d4c41';ctx.beginPath();ctx.arc(X(tx),Y(ty),S(0.8),0,7);ctx.fill();
+ rect(20,209,22,2.2,'#37474f');
+ [9,53].forEach(px=>{rect(px-1.4,206.5,2.8,6,'#eceff1');ctx.fillStyle='#fff59d';ctx.beginPath();ctx.arc(X(px),Y(205.6),S(1.1),0,7);ctx.fill()});
+ ctx.save();ctx.translate(X(10.5),Y(210));ctx.rotate(0.7);ctx.fillStyle='#1565c0';ctx.fillRect(0,-S(1.1),S(11),S(2.2));ctx.fillStyle='#ffd600';ctx.fillRect(0,-S(0.35),S(11),S(0.7));ctx.restore();
+ ctx.save();ctx.translate(X(51.5),Y(210));ctx.rotate(Math.PI-0.7);ctx.fillStyle='#1565c0';ctx.fillRect(0,-S(1.1),S(11),S(2.2));ctx.fillStyle='#ffd600';ctx.fillRect(0,-S(0.35),S(11),S(0.7));ctx.restore();
+ txt('ENTRADA',31,214.6,3.2,'#0b3d91',true);
+ txt('DIREITA · 31',51,204.5,2.6,'#263238',true);txt('MEIO · 34',30.5,204.5,2.6,'#263238',true);txt('ESQUERDA · 26',9.5,204.5,2.6,'#263238',true);
+}
+let pts=new Map(),moved=0,pinchD=0;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=0;if(pts.size===2){const p=[...pts.values()];pinchD=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)}});
+cv.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;const o=pts.get(e.pointerId);const dx=e.clientX-o.x,dy=e.clientY-o.y;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(pts.size===2){const p=[...pts.values()];const d=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);if(pinchD)zoomBy(d/pinchD);pinchD=d;moved+=10}
+ else{cam.x+=dx;cam.y+=dy;moved+=Math.abs(dx)+Math.abs(dy);draw()}});
+cv.addEventListener('pointerup',e=>{pts.delete(e.pointerId);if(moved<8){const r=cv.getBoundingClientRect();const wx=(e.clientX-r.left-cam.x)/cam.s,wy=(e.clientY-r.top-cam.y)/cam.s;
+ const s=SP.find(s=>wx>=s.x-1&&wx<=s.x+s.w+2.5&&wy>=s.y-0.6&&wy<=s.y+s.h+0.6);if(s)toggle(s.n)}});
+cv.addEventListener('wheel',e=>{e.preventDefault();zoomBy(e.deltaY<0?1.12:0.89)},{passive:false});
+const nums=document.getElementById('nums');
+[['Direita de quem entra · 31 vagas (muro branco)',1,31],['Meio · 34 vagas',32,65],['Esquerda de quem entra · 26 vagas (grade azul)',66,91]].forEach(([t,a,b])=>{
+ const h=document.createElement('h2');h.textContent=t;nums.appendChild(h);const g=document.createElement('div');g.className='grid';
+ for(let n=a;n<=b;n++){const btn=document.createElement('button');btn.textContent=n;btn.id='b'+n;btn.onclick=()=>toggle(n);g.appendChild(btn)}nums.appendChild(g)});
+function render(){let o=0,r=0,m=0,l=0;for(const s of SP){const is=!!occ[s.n];if(is){o++;if(s.side==='R')r++;else if(s.side==='M')m++;else l++}
+ const b=document.getElementById('b'+s.n);if(b)b.className=is?'occ':''}
+ cFree.textContent=91-o;cOcc.textContent=o;cR.textContent=31-r;cM.textContent=34-m;cL.textContent=26-l;draw()}
+let deferred;addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;installBtn.style.display='block'});
+installBtn.onclick=async()=>{if(deferred){deferred.prompt();await deferred.userChoice;installBtn.style.display='none'}};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+resize();view('start');render();
+</script></body></html>
