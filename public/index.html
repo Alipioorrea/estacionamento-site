@@ -57,7 +57,7 @@ footer b{color:#ffd600;font-size:19px}
 <div class="zoom"><button onclick="zoomBy(0.78)" aria-label="Aproximar">+</button><button onclick="zoomBy(1.28)" aria-label="Afastar">−</button></div>
 <div id="fallback">Não foi possível carregar o desenho 3D agora. Confira a internet e recarregue a página — os botões numerados abaixo continuam funcionando.</div>
 </div>
-<p class="hint">👆 Toque numa vaga do desenho para marcar <b>ocupada</b> (a moto aparece) ou <b>liberar</b> (fica verde). Arraste com o dedo para mover e belisque ou use os botões + e − para aproximar. Entrando pelo portão: <b>direita 31</b> (muro branco), <b>meio 34</b> e <b>esquerda 26</b> (grade azul). A árvore fica entre as vagas <b>51 e 52</b>, na parte livre ao lado da fileira do meio, com a seta branca no chão passando por trás dela.</p>
+<p class="hint">👆 Toque numa vaga do desenho para marcar <b>ocupada</b> (a moto aparece) ou <b>liberar</b> (fica verde). Arraste com o dedo para mover e belisque ou use os botões + e − para aproximar. Entrando pelo portão: <b>direita 31</b> (muro branco), <b>meio 34</b> e <b>esquerda 26</b> (grade azul). A árvore fica entre as vagas <b>51 e 52</b>, na parte livre do lado esquerdo da fileira do meio, com a seta branca no chão passando por trás dela.</p>
 <div class="nums" id="nums"></div>
 <footer><div class="bar"></div>Criação e projeto de<br><b>Alípio Souza</b></footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -75,8 +75,10 @@ function loadSpots(){fetch('/api/spots').then(function(r){return r.json()}).then
    Na esquerda, onde ficariam 83-88 fica só a passagem (chão livre); 83-91 vão para trás.
    Ajustes de 2026-12-23 (iguais ao aplicativo): fileiras afastadas mais para a frente
    (ROW_SHIFT em direção à entrada), sobrando espaço livre atrás junto ao muro final;
-   árvore entre as vagas 51 e 52, na parte livre ao lado da fileira do meio, com seta
-   branca grande pintada no chão passando por trás dela, ponta para o fundo. */
+   árvore entre as vagas 51 e 52, na parte livre do lado esquerdo da fileira do meio
+   (corredor entre o meio e a fileira da esquerda; lado corrigido em 2026-12-23 às
+   17:40, espelhada do corredor anterior, igual ao aplicativo), com seta branca
+   grande pintada no chão passando por trás dela, ponta para o fundo. */
 var PITCH=1.12,ROW_SHIFT=3.6;
 function spotPos(n){
   var slot,x,ang;
@@ -85,7 +87,7 @@ function spotPos(n){
   else{x=-5.7;ang=0.42;slot=(n<=82)?(n-66):(23+(n-83))}
   return{x:x,z:-(slot+0.5)*PITCH-1+ROW_SHIFT,ang:ang,slot:slot};
 }
-var TREE={x:-2.9,z:(spotPos(51).z+spotPos(52).z)/2}; /* entre 51 e 52, parte livre ao lado do meio */
+var TREE={x:2.9,z:(spotPos(51).z+spotPos(52).z)/2}; /* entre 51 e 52, lado esquerdo da fileira do meio */
 
 /* ===== Botões numerados ===== */
 var numsEl=document.getElementById('nums'),btns={};
@@ -111,7 +113,7 @@ function applyCam(){
 }
 function setView(v){
   var g={start:{tx:0,tz:-7,dist:17,az:0,el:0.92},
-         tree:{tx:-1.4,tz:TREE.z,dist:14,az:0,el:0.92},
+         tree:{tx:1.4,tz:TREE.z,dist:14,az:0,el:0.92},
          end:{tx:0,tz:-31.5,dist:17,az:0,el:0.92},
          all:{tx:0,tz:-17,dist:47,az:0,el:1.08},
          gate:{tx:0,tz:6,dist:23,az:Math.PI,el:0.62}}[v];
@@ -265,14 +267,16 @@ function buildScene(){
   var backLabel=labelSprite('ESPAÇO LIVRE ATRÁS','#ffd600');
   backLabel.scale.set(5.2,1.14,1);backLabel.position.set(1.6,2.0,-37.7);scene.add(backLabel);
 
-  /* Setas de circulação nos corredores (acompanham as fileiras para a frente) */
-  [-10.4,-20.4,-30.4].forEach(function(z){arrowMesh(2.95,z,0)});
+  /* Setas de circulação nos corredores (acompanham as fileiras para a frente).
+     No corredor da árvore, a seta pequena do meio sai: quem fica é a grande dela. */
+  [-10.4,-30.4].forEach(function(z){arrowMesh(2.95,z,0)});
   [-5.4,-15.4,-25.4].forEach(function(z){arrowMesh(-2.95,z,Math.PI)});
-  /* Seta branca grande pintada no chão passando por trás da árvore (entre 51 e 52):
-     o canteiro cobre o meio da seta e a ponta sai atrás dela, apontando para o fundo */
+  /* Seta branca grande pintada no chão passando por trás da árvore (entre 51 e 52,
+     lado esquerdo da fileira do meio): o canteiro cobre o meio da seta e a ponta
+     sai atrás dela, apontando para o fundo */
   arrowMesh(TREE.x,TREE.z+0.3,0,2.15);
 
-  /* Árvore (palmeira) entre as vagas 51 e 52, na parte livre ao lado da fileira do meio */
+  /* Árvore (palmeira) entre as vagas 51 e 52, lado esquerdo da fileira do meio */
   var planter=new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.15,0.42,20),
     new THREE.MeshLambertMaterial({color:0x8d6e63}));
   planter.position.set(TREE.x,0.21,TREE.z);planter.castShadow=true;planter.receiveShadow=true;scene.add(planter);
