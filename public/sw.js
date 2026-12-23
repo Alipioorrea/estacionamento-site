@@ -1,4 +1,4 @@
-const C='estac-v6-3d-arvore-56-desvio';
+const C='estac-v7-3d-arvore-corredor-51-52';
 const CORE=['/','/index.html','/icon.svg','/icon-192.png','/icon-512.png','/manifest.webmanifest',
   'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'];
 self.addEventListener('install',e=>{
