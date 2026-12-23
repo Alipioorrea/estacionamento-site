@@ -45,7 +45,7 @@ footer b{color:#ffd600;font-size:19px}
 <button class="install" id="installBtn">📲 Instalar no celular</button>
 <div class="views">
 <button onclick="setView('start')">Perto · começo</button>
-<button onclick="setView('tree')">Árvore 51/52 🌴</button>
+<button onclick="setView('tree')">Árvore na 56 🌴</button>
 <button onclick="setView('end')">Perto · final</button>
 <button class="alt" onclick="setView('all')">Ver tudo</button>
 <button class="alt" onclick="setView('gate')">Ver o portão</button>
@@ -57,7 +57,7 @@ footer b{color:#ffd600;font-size:19px}
 <div class="zoom"><button onclick="zoomBy(0.78)" aria-label="Aproximar">+</button><button onclick="zoomBy(1.28)" aria-label="Afastar">−</button></div>
 <div id="fallback">Não foi possível carregar o desenho 3D agora. Confira a internet e recarregue a página — os botões numerados abaixo continuam funcionando.</div>
 </div>
-<p class="hint">👆 Toque numa vaga do desenho para marcar <b>ocupada</b> (a moto aparece) ou <b>liberar</b> (fica verde). Arraste com o dedo para mover e belisque ou use os botões + e − para aproximar. Entrando pelo portão: <b>direita 31</b> (muro branco), <b>meio 34</b> e <b>esquerda 26</b> (grade azul). A árvore fica entre as vagas <b>51 e 52</b>, na parte livre do lado esquerdo da fileira do meio, com a seta branca no chão passando por trás dela.</p>
+<p class="hint">👆 Toque numa vaga do desenho para marcar <b>ocupada</b> (a moto aparece) ou <b>liberar</b> (fica verde). Arraste com o dedo para mover e belisque ou use os botões + e − para aproximar. Entrando pelo portão: <b>direita 31</b> (muro branco), <b>meio 34</b> e <b>esquerda 26</b> (grade azul). A árvore fica na altura da vaga <b>56</b>, na parte livre do lado esquerdo da fileira do meio, e a seta branca no chão <b>desvia em curva por trás dela</b>.</p>
 <div class="nums" id="nums"></div>
 <footer><div class="bar"></div>Criação e projeto de<br><b>Alípio Souza</b></footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -75,10 +75,12 @@ function loadSpots(){fetch('/api/spots').then(function(r){return r.json()}).then
    Na esquerda, onde ficariam 83-88 fica só a passagem (chão livre); 83-91 vão para trás.
    Ajustes de 2026-12-23 (iguais ao aplicativo): fileiras afastadas mais para a frente
    (ROW_SHIFT em direção à entrada), sobrando espaço livre atrás junto ao muro final;
-   árvore entre as vagas 51 e 52, na parte livre do lado esquerdo da fileira do meio
-   (corredor entre o meio e a fileira da esquerda; lado corrigido em 2026-12-23 às
-   17:40, espelhada do corredor anterior, igual ao aplicativo), com seta branca
-   grande pintada no chão passando por trás dela, ponta para o fundo. */
+   árvore na altura da vaga 56 da fileira do meio (correção final de 2026-12-23
+   às 17:45: "na 56 mais pra cima"), na parte livre do lado esquerdo da fileira
+   do meio (corredor entre o meio e a fileira da esquerda), alinhada com a 56.
+   A seta/faixa branca pintada no chão não passa reta por baixo: ela desvia em
+   curva por trás da árvore (lado oposto à vaga 56) e a ponta aparece depois do
+   desvio apontando para a entrada — nada pintado entre a árvore e a 56. */
 var PITCH=1.12,ROW_SHIFT=3.6;
 function spotPos(n){
   var slot,x,ang;
@@ -87,7 +89,7 @@ function spotPos(n){
   else{x=-5.7;ang=0.42;slot=(n<=82)?(n-66):(23+(n-83))}
   return{x:x,z:-(slot+0.5)*PITCH-1+ROW_SHIFT,ang:ang,slot:slot};
 }
-var TREE={x:2.9,z:(spotPos(51).z+spotPos(52).z)/2}; /* entre 51 e 52, lado esquerdo da fileira do meio */
+var TREE={x:2.9,z:spotPos(56).z}; /* alinhada com a vaga 56, lado esquerdo da fileira do meio */
 
 /* ===== Botões numerados ===== */
 var numsEl=document.getElementById('nums'),btns={};
@@ -216,6 +218,33 @@ function arrowMesh(x,z,dir,scale){
   if(scale)m.scale.set(scale,scale,1);
   scene.add(m);return m;
 }
+function detourArrowMesh(){
+  /* Faixa branca que desvia em curva por trás da árvore: vem do fundo pelo
+     corredor (x=2.95), curva para o lado oposto à vaga 56 (x maior, atrás do
+     canteiro) na altura da árvore e volta ao corredor, terminando em ponta de
+     seta apontando para a entrada (+z). Nada pintado entre a árvore e a 56. */
+  var z0=TREE.z-3.8,z1=TREE.z+3.2,half=0.21,seg=72,pos=[],idx=[];
+  function centerX(z){var d=(z-TREE.z)/1.55;return 2.95+1.25*Math.exp(-d*d)}
+  for(var i=0;i<=seg;i++){
+    var z=z0+(z1-z0)*i/seg,x=centerX(z);
+    var dx=(centerX(z+0.05)-centerX(z-0.05))/0.1; /* inclinação dx/dz */
+    var len=Math.hypot(1,dx),nx=1/len,nz=-dx/len; /* normal no plano do chão */
+    pos.push(x+nx*half,0.03,z+nz*half,x-nx*half,0.03,z-nz*half);
+    if(i<seg){var a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2)}
+  }
+  var geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  geo.setIndex(idx);
+  var ribbon=new THREE.Mesh(geo,new THREE.MeshBasicMaterial(
+    {color:0xffffff,transparent:true,opacity:0.92,side:THREE.DoubleSide}));
+  scene.add(ribbon);
+  var head=new THREE.Shape(); /* ponta da seta, depois do desvio, para a entrada */
+  head.moveTo(0,0.65);head.lineTo(0.58,-0.55);head.lineTo(-0.58,-0.55);head.closePath();
+  var tip=new THREE.Mesh(new THREE.ShapeGeometry(head),
+    new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.92}));
+  tip.rotation.x=-Math.PI/2;tip.rotation.z=Math.PI; /* +y da forma vira +z (entrada) */
+  tip.position.set(2.95,0.03,z1+0.55);scene.add(tip);
+}
 function buildScene(){
   scene=new THREE.Scene();
   scene.background=new THREE.Color(0x8ec9ee);
@@ -271,12 +300,10 @@ function buildScene(){
      No corredor da árvore, a seta pequena do meio sai: quem fica é a grande dela. */
   [-10.4,-30.4].forEach(function(z){arrowMesh(2.95,z,0)});
   [-5.4,-15.4,-25.4].forEach(function(z){arrowMesh(-2.95,z,Math.PI)});
-  /* Seta branca grande pintada no chão passando por trás da árvore (entre 51 e 52,
-     lado esquerdo da fileira do meio): o canteiro cobre o meio da seta e a ponta
-     sai atrás dela, apontando para o fundo */
-  arrowMesh(TREE.x,TREE.z+0.3,0,2.15);
+  /* Seta/faixa branca com desvio em curva por trás da árvore (na 56) */
+  detourArrowMesh();
 
-  /* Árvore (palmeira) entre as vagas 51 e 52, lado esquerdo da fileira do meio */
+  /* Árvore (palmeira) na altura da vaga 56, lado esquerdo da fileira do meio */
   var planter=new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.15,0.42,20),
     new THREE.MeshLambertMaterial({color:0x8d6e63}));
   planter.position.set(TREE.x,0.21,TREE.z);planter.castShadow=true;planter.receiveShadow=true;scene.add(planter);
