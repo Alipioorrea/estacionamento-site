@@ -1,0 +1,1 @@
+{"description":"Aplicativo de Estacionamento - 91 vagas - Projeto de Alipio Souza","engines":{"node":">=18"},"main":"server.js","name":"estacionamento-norte-tech","private":true,"scripts":{"start":"node server.js"},"version":"1.0.0"}
