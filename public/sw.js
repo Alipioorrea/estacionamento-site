@@ -1,4 +1,4 @@
-const C='estac-v3-3d-espaco-atras';
+const C='estac-v4-3d-arvore-51-52';
 const CORE=['/','/index.html','/icon.svg','/icon-192.png','/icon-512.png','/manifest.webmanifest',
   'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js'];
 self.addEventListener('install',e=>{
